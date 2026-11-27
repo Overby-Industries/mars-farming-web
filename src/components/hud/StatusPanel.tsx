@@ -1,7 +1,7 @@
 import type { FarmGame, Snapshot } from '../../game/farmGame.ts';
 import { Bar } from './Bar.tsx';
 import { clock } from './format.ts';
-import { LiteBadge } from './FullGame.tsx';
+import { LiteBadge } from './LiteBadge.tsx';
 
 export function StatusPanel({ game, snapshot }: { game: FarmGame; snapshot: Snapshot }) {
   const s = snapshot.status;

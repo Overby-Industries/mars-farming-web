@@ -4,7 +4,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Mars Farming Lite: grow food in a dome on Mars',
-  description: 'A free browser game: sow, water and harvest crops in a glass dome greenhouse on Mars. The full game is on itch.io.',
+  description: 'A free browser game: sow, water and harvest crops in a glass dome greenhouse on Mars.',
 };
 
 export const viewport: Viewport = {
