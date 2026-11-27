@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/* The desktop game's colours (godot/scripts/dome.gd). */
+@theme {
+  --color-rust: #d2682f;
+  --color-rust-glow: #ffb070;
+  --color-cloud: #efe6da;
+  --color-sand: #d9c7b3;
+  --color-panel: rgb(26 15 13 / 0.86);
+  --color-btn: rgb(43 23 18 / 0.95);
+  --color-btn-hover: rgb(77 38 26);
+  --color-btn-press: rgb(128 64 31);
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #1b0f0a;
+  color: var(--color-cloud);
+}
+
+@utility hud-panel {
+  background: var(--color-panel);
+  border: 1px solid rgb(210 104 47 / 0.35);
+  border-radius: 0.5rem;
+  backdrop-filter: blur(3px);
+}
+
+@utility hud-btn {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-rust);
+  border-radius: 0.25rem;
+  background: var(--color-btn);
+  color: var(--color-cloud);
+  font-size: 0.875rem;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--color-btn-hover);
+  }
+
+  &:active:not(:disabled),
+  &[aria-pressed="true"] {
+    background: var(--color-btn-press);
+  }
+
+  &:disabled {
+    cursor: default;
+    border-color: rgb(102 97 92);
+    background: rgb(31 23 20 / 0.7);
+    color: rgb(140 133 128);
+  }
+}
+
+/* the toast at the top: shows, then fades */
+@keyframes toast {
+  0%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@utility animate-toast {
+  animation: toast 4s ease forwards;
+}
+
+/* a gentle throb on a button that wants attention */
+@keyframes pulse-soft {
+  50% { filter: brightness(1.18); }
+}
+
+@utility animate-pulse-soft {
+  animation: pulse-soft 1.25s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-soft {
+    animation: none;
+  }
+}
