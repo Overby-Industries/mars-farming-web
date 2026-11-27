@@ -1,10 +1,12 @@
-// The game around the rules: it owns the dome's bay, turns real time into game time, carries out what the player asks, and hands the
-// page a snapshot to draw. No three.js and no React here, so the tests can play it. The actions match the desktop game's
-// (mars-farming, godot/scripts/dome.gd).
+// The game around the rules: it owns the dome's bay, turns real time into game time, carries out what the player asks, keeps the
+// mission (mission.ts), and hands the page a snapshot to draw. No three.js and no React here, so the tests can play it. The actions
+// match the desktop game's (mars-farming, godot/scripts/dome.gd).
 
 import { Stage } from '../rules/types.ts';
 import type { BedInfo, FarmRules, PlantInfo, RulesBay, Species, SpeciesKey, Status } from '../rules/types.ts';
 import { makeDomeBay, SLOTS_PER_BED } from './dome.ts';
+import { cropsHarvested, MISSION, missionDone, missionStars } from './mission.ts';
+import type { MissionResult } from './mission.ts';
 import { slotState } from './slotState.ts';
 import type { SlotState } from './slotState.ts';
 
@@ -39,6 +41,17 @@ export interface Message {
   text: string;
 }
 
+// briefing: the goal is shown and time waits. playing: the round. won: the result is shown and time waits. free: carrying on after it.
+export type MissionPhase = 'briefing' | 'playing' | 'won' | 'free';
+
+export interface MissionView {
+  phase: MissionPhase;
+  cropsDone: number; // of the mission's crops
+  foodKg: number;
+  plantsLost: number;
+  result: MissionResult | null;
+}
+
 export interface Snapshot {
   status: Status;
   beds: BedInfo[];
@@ -47,23 +60,35 @@ export interface Snapshot {
   crop: SpeciesKey;
   speed: number;
   message: Message | null;
+  mission: MissionView;
 }
 
 export interface GameOptions {
   seed?: number;
   beds?: number;
-  // crop sown in every slot of the first bed at the start, if any
+  // the crop already growing at the start, if any, and the slots of the first bed it is in (the front row: the back row is the
+  // player's to sow first)
   startCrop?: SpeciesKey | null;
+  startSlots?: readonly number[];
 }
 
+const FRONT_ROW = [4, 5, 6, 7];
+
+// changes only when the plant should be drawn again; the seed tells a new plant from the one that stood there before
 function visualKey(plant: PlantInfo | null): string {
-  return plant ? `${plant.species}|${plant.stage}|${Math.floor(plant.progress * 50)}|${Math.floor(plant.health * 10)}` : 'empty';
+  if (!plant) return 'empty';
+  return `${plant.species}|${plant.visualSeed}|${plant.stage}|${Math.floor(plant.progress * 50)}|${Math.floor(plant.health * 10)}`;
 }
 
 export class FarmGame {
   readonly species: Species[];
-  readonly bay: RulesBay;
+  bay: RulesBay; // replaced when a new round starts
+  private readonly rules: FarmRules;
+  private readonly options: Required<GameOptions>;
   private snapshot: Snapshot;
+  private phase: MissionPhase = 'briefing';
+  private plantsLost = 0;
+  private result: MissionResult | null = null;
   private readonly listeners = new Set<() => void>();
   private selected: SlotRef | null = null;
   private crop: SpeciesKey = 'lettuce';
@@ -71,16 +96,25 @@ export class FarmGame {
   private message: Message | null = null;
   private sinceSnapshot = 0;
   private lastHour = 6; // the rules start a bay at 06:00
+  private held = false; // a portal (GamePix) has paused the game; the player's speed is kept
   private disposed = false;
 
   constructor(rules: FarmRules, options: GameOptions = {}) {
-    const { seed = 1, beds = 1, startCrop = 'lettuce' } = options;
+    const { seed = 1, beds = 1, startCrop = 'lettuce', startSlots = FRONT_ROW } = options;
+    this.rules = rules;
+    this.options = { seed, beds, startCrop, startSlots };
     this.species = rules.speciesList();
-    this.bay = makeDomeBay(rules, seed, beds);
-    if (startCrop) {
-      for (let slot = 0; slot < SLOTS_PER_BED; slot++) this.bay.plant(0, slot, startCrop);
-    }
+    this.bay = this.newBay(seed);
     this.snapshot = this.takeSnapshot();
+  }
+
+  private newBay(seed: number): RulesBay {
+    const { beds, startCrop, startSlots } = this.options;
+    const bay = makeDomeBay(this.rules, seed, beds);
+    if (startCrop) {
+      for (const slot of startSlots) bay.plant(0, slot, startCrop);
+    }
+    return bay;
   }
 
   speciesOf(key: SpeciesKey): Species {
@@ -116,14 +150,22 @@ export class FarmGame {
         slots.push({ bed, slot, state: slotState(this.bay, bed, slot), plant, visualKey: visualKey(plant) });
       }
     }
+    const status = this.bay.status();
     return {
-      status: this.bay.status(),
+      status,
       beds,
       slots,
       selected: this.selected,
       crop: this.crop,
       speed: this.speed,
       message: this.message,
+      mission: {
+        phase: this.phase,
+        cropsDone: cropsHarvested(status.harvestedBySpecies),
+        foodKg: status.harvestedKg,
+        plantsLost: this.plantsLost,
+        result: this.result,
+      },
     };
   }
 
@@ -138,11 +180,57 @@ export class FarmGame {
     this.message = { id: (this.message?.id ?? 0) + 1, text };
   }
 
+  // ---- the mission ------------------------------------------------------------------------------
+
+  start(): void {
+    if (this.phase !== 'briefing') return;
+    this.phase = 'playing';
+    this.publish();
+  }
+
+  // after winning: close the result and carry on with the same dome
+  keepGrowing(): void {
+    if (this.phase !== 'won') return;
+    this.phase = 'free';
+    this.publish();
+  }
+
+  // a fresh dome and a new round, straight into play
+  restart(seed = this.options.seed + 1): void {
+    if (this.disposed) return;
+    this.options.seed = seed;
+    this.bay.delete();
+    this.bay = this.newBay(seed);
+    this.phase = 'playing';
+    this.plantsLost = 0;
+    this.result = null;
+    this.selected = null;
+    this.crop = 'lettuce';
+    this.speed = DEFAULT_SPEED;
+    this.message = null;
+    this.lastHour = 6;
+    this.publish();
+  }
+
+  private checkMission(): void {
+    if (this.phase !== 'playing') return;
+    const status = this.bay.status();
+    if (!missionDone(status.harvestedBySpecies, status.harvestedKg)) return;
+    this.phase = 'won';
+    this.result = {
+      sols: status.day,
+      foodKg: status.harvestedKg,
+      plantsLost: this.plantsLost,
+      stars: missionStars(status.day, this.plantsLost),
+    };
+  }
+
   // ---- time -------------------------------------------------------------------------------------
 
   // Called once per drawn frame with the real time since the last one.
   tick(realSeconds: number): void {
-    if (this.disposed || this.speed <= 0 || realSeconds <= 0) return;
+    if (this.disposed || this.held || this.phase === 'briefing' || this.phase === 'won') return;
+    if (this.speed <= 0 || realSeconds <= 0) return;
     this.bay.advance(Math.min(realSeconds * this.speed, MAX_HOURS_PER_TICK));
     let news = false;
     for (const event of this.bay.takeEvents()) {
@@ -153,12 +241,17 @@ export class FarmGame {
           news = true;
         }
       } else if (event.type === 'plantDied') {
+        if (this.phase === 'playing') this.plantsLost++;
         this.say(`A plant in bed ${event.bed + 1} died`);
         news = true;
       }
     }
     this.sinceSnapshot += realSeconds;
     if (news || this.sinceSnapshot >= SNAPSHOT_SECONDS) this.publish();
+  }
+
+  setHeld(held: boolean): void {
+    this.held = held;
   }
 
   setSpeed(hoursPerSecond: number): void {
@@ -231,8 +324,15 @@ export class FarmGame {
 
   harvest(): number {
     if (!this.selected) return 0;
+    const before = this.bay.status().harvestedBySpecies;
     const taken = this.bay.harvest(this.selected.bed, this.selected.slot);
-    if (taken) this.say(`Harvested ${taken.kg.toFixed(2)} kg of ${taken.species}`);
+    if (taken) {
+      const text = `Harvested ${taken.kg.toFixed(2)} kg of ${taken.species}`;
+      const firstForMission = this.phase === 'playing' && MISSION.crops.includes(taken.species) && before[taken.species] === 0;
+      const done = cropsHarvested(this.bay.status().harvestedBySpecies);
+      this.say(firstForMission ? `${text}: ${done} of ${MISSION.crops.length} mission crops` : text);
+      this.checkMission();
+    }
     this.publish();
     return taken?.kg ?? 0;
   }

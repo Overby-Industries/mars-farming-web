@@ -19,6 +19,13 @@ function hoursSinceStart(game: FarmGame): number {
   return (status.day - 1) * 24 + status.clockH - 6;
 }
 
+// a round already started (the briefing closed)
+async function startedGame(options: ConstructorParameters<typeof FarmGame>[1] = { seed: 3 }): Promise<FarmGame> {
+  const game = new FarmGame(await loadTestRules(), options);
+  game.start();
+  return game;
+}
+
 test('the rules load and know the four crops', async () => {
   const rules = await loadTestRules();
   assert.deepEqual(rules.speciesList().map((s) => s.key), ['lettuce', 'radish', 'tomato', 'potato']);
@@ -38,12 +45,13 @@ test('a Mars dome bay takes every setting', async () => {
   bay.delete();
 });
 
-test('the game starts with one bed of lettuce, at 4x, with nothing selected', async () => {
-  const game = new FarmGame(await loadTestRules(), { seed: 3 });
+test('the game starts with a row of lettuce growing, at 4x, with nothing selected', async () => {
+  const game = await startedGame();
   const s = game.getSnapshot();
   assert.equal(s.beds.length, 1);
   assert.equal(s.slots.length, SLOTS_PER_BED);
-  assert.ok(s.slots.every((v) => v.plant?.species === 'lettuce' && v.state.kind === 'growing'));
+  assert.ok(s.slots.slice(4).every((v) => v.plant?.species === 'lettuce' && v.state.kind === 'growing'));
+  assert.ok(s.slots.slice(0, 4).every((v) => v.state.kind === 'sow'));
   assert.equal(s.speed, DEFAULT_SPEED);
   assert.equal(s.selected, null);
   assert.equal(s.status.day, 1);
@@ -51,7 +59,7 @@ test('the game starts with one bed of lettuce, at 4x, with nothing selected', as
 });
 
 test('time passes with the frames: not while paused, and at most a few hours at once', async () => {
-  const game = new FarmGame(await loadTestRules(), { seed: 3 });
+  const game = await startedGame();
   game.setSpeed(0);
   game.tick(10);
   assert.equal(hoursSinceStart(game), 0);
@@ -61,8 +69,21 @@ test('time passes with the frames: not while paused, and at most a few hours at 
   game.dispose();
 });
 
+test('a portal pause stops time and keeps the speed', async () => {
+  const game = await startedGame();
+  game.setSpeed(16);
+  game.setHeld(true);
+  game.tick(0.5);
+  assert.equal(hoursSinceStart(game), 0);
+  game.setHeld(false);
+  game.tick(0.25);
+  assert.ok(Math.abs(hoursSinceStart(game) - 4) < 1e-9);
+  assert.equal(game.getSnapshot().speed, 16);
+  game.dispose();
+});
+
 test('the page hears about changes about four times a second', async () => {
-  const game = new FarmGame(await loadTestRules(), { seed: 3 });
+  const game = await startedGame();
   let heard = 0;
   const stop = game.subscribe(() => heard++);
   for (let i = 0; i < 60; i++) game.tick(1 / 60); // one second
@@ -76,42 +97,42 @@ test('the page hears about changes about four times a second', async () => {
 });
 
 test('lettuce ripens, is announced, and the button harvests it and sows again', async () => {
-  const game = new FarmGame(await loadTestRules(), { seed: 3 });
+  const game = await startedGame();
   game.setAutoIrrigate(true);
   let announced = false;
   game.subscribe(() => {
     if (game.getSnapshot().message?.text.endsWith('in bed 1 is ready')) announced = true;
   });
   // feed the bed when it runs short, as a player would
-  for (let day = 0; day < 60 && !game.getSnapshot().slots[0].plant?.ready; day++) {
+  for (let day = 0; day < 60 && !game.getSnapshot().slots[4].plant?.ready; day++) {
     play(game, 24);
     if (game.getSnapshot().beds[0].nutrient < 0.5) {
-      game.select({ bed: 0, slot: 0 });
+      game.select({ bed: 0, slot: 4 });
       game.feed();
     }
   }
-  const ripe = game.getSnapshot().slots[0];
+  const ripe = game.getSnapshot().slots[4];
   assert.ok(ripe.plant?.ready, `not ready: ${JSON.stringify(ripe.plant)}`);
   assert.equal(ripe.state.kind, 'harvest');
   assert.ok(announced);
 
-  game.press({ bed: 0, slot: 0 });
+  game.press({ bed: 0, slot: 4 });
   let s = game.getSnapshot();
   assert.ok(s.status.harvestedKg > 0);
-  assert.match(s.message!.text, /^Harvested \d+\.\d\d kg of lettuce$/);
-  assert.equal(s.slots[0].state.kind, 'sow');
-  assert.deepEqual(s.selected, { bed: 0, slot: 0 });
+  assert.match(s.message!.text, /^Harvested \d+\.\d\d kg of lettuce: 1 of 3 mission crops$/);
+  assert.equal(s.slots[4].state.kind, 'sow');
+  assert.deepEqual(s.selected, { bed: 0, slot: 4 });
 
   game.setCrop('radish');
-  game.press({ bed: 0, slot: 0 });
+  game.press({ bed: 0, slot: 4 });
   s = game.getSnapshot();
-  assert.equal(s.slots[0].plant?.species, 'radish');
-  assert.equal(s.slots[0].plant?.stage, Stage.Seed);
+  assert.equal(s.slots[4].plant?.species, 'radish');
+  assert.equal(s.slots[4].plant?.stage, Stage.Seed);
   game.dispose();
 });
 
 test('a dry bed asks for water, and watering answers', async () => {
-  const game = new FarmGame(await loadTestRules(), { seed: 3 });
+  const game = await startedGame();
   game.setAutoIrrigate(false);
   for (let day = 0; day < 40 && game.getSnapshot().slots.every((v) => v.state.kind !== 'water'); day++) play(game, 24);
   const thirsty = game.getSnapshot().slots.find((v) => v.state.kind === 'water');
@@ -123,7 +144,7 @@ test('a dry bed asks for water, and watering answers', async () => {
 });
 
 test('a full bed has no room: the game says so', async () => {
-  const game = new FarmGame(await loadTestRules(), { seed: 3 });
+  const game = await startedGame();
   game.select({ bed: 0, slot: 0 });
   for (let i = 0; i < 20; i++) game.water();
   assert.equal(game.water(), 0);
@@ -132,7 +153,7 @@ test('a full bed has no room: the game says so', async () => {
 });
 
 test('an empty slot offers to sow, and sowing the whole bed fills every empty slot', async () => {
-  const game = new FarmGame(await loadTestRules(), { seed: 3, startCrop: null });
+  const game = await startedGame({ seed: 3, startCrop: null });
   assert.ok(game.getSnapshot().slots.every((v) => v.state.kind === 'sow' && v.state.text === '+' && v.visualKey === 'empty'));
   game.select({ bed: 0, slot: 4 });
   assert.equal(game.sowBed(), SLOTS_PER_BED);

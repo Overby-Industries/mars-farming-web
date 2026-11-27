@@ -4,8 +4,12 @@ Grow food in a glass dome greenhouse on Mars, free in the browser. This is the *
 slots, four crops (lettuce, radish, tomato and potato), and the day and night of a Martian greenhouse. The full game for Windows is on
 itch.io: <https://overby-industries.itch.io/mars-farming>.
 
-Sow a slot with **+**. When a plant needs something, the button over it says **Water**, **Feed**, **Harvest** or **Clear**. Click or tap a
-slot to see how its plant is doing, drag to turn the view, scroll or pinch to zoom.
+**The mission:** feed the dome's first crew. Harvest lettuce, radish and tomato, and 2 kg of food in all; a round takes a few minutes
+at 16x. It earns a star each for finishing, for losing no plants and for finishing by sol 130, and the browser remembers your best
+round. After winning you can keep growing in the same dome or start a new one.
+
+Sow a slot with **+**; it plants the crop picked under **+ sows**. When a plant needs something, the button over it says **Water**,
+**Feed**, **Harvest** or **Clear**. Click or tap a slot to see how its plant is doing, drag to turn the view, scroll or pinch to zoom.
 
 ## How it is built
 
@@ -21,7 +25,7 @@ slot to see how its plant is doing, drag to turn the view, scroll or pinch to zo
 ```
 src/app/         the page
 src/components/  the panels and the floating slot buttons (ordinary page elements)
-src/game/        the game around the rules: time, actions, slot buttons (no three.js or React, so the tests can play it)
+src/game/        the game around the rules: time, actions, slot buttons, the mission (no three.js or React, so the tests can play it)
 src/rules/       typed access to the WebAssembly rules
 src/scene/       the 3D dome (Three.js)
 tests/           node --test
@@ -34,12 +38,24 @@ Node.js 24 or newer.
 ```sh
 npm install
 npm run dev      # http://localhost:3000
-npm test         # the game, the rules, the plants and the layout
+npm test         # the game, the mission, the rules, the plants and the layout
 npm run typecheck
 npm run build    # the static site, in out/
 ```
 
 Any static web host can serve `out/`. It must send `.mjs` files as JavaScript (the common hosts do).
+
+## GamePix upload
+
+```sh
+npm run gamepix  # builds dist/mars-farming-gamepix.zip
+```
+
+The ZIP is the game as [GamePix](https://partners.gamepix.com/guidelines/submission) asks for it: `index.html` at the top, every file
+loaded by a relative path (it runs from any folder), the [GamePix SDK](https://partners.gamepix.com/sdk/doc/javascript) ahead of the
+game (it reports loading, the start of play and a won mission, and pauses when GamePix asks; the game requests no ads itself), the
+title "Mars Farming" with no Lite badge, and no outside links. The command leaves that build in `out/` too; `npm run build` puts the ordinary one
+back.
 
 ## Updating the rules
 

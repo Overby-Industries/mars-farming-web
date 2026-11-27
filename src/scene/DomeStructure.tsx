@@ -67,10 +67,10 @@ export function Furniture() {
           <Box position={[0, 0.74, z + 0.372]} size={[3.5, 0.03, 0.01]} color="#d2682f" roughness={0.4} metalness={0.5} />
         </group>
       ))}
-      <Model url="/models/airlock.glb" position={[0, 0, DOME_R - 0.55]} rotationY={Math.PI} />
-      <Model url="/models/ice_tank.glb" position={[-3.7, 0, -2.4]} />
+      <Model url="models/airlock.glb" position={[0, 0, DOME_R - 0.55]} rotationY={Math.PI} />
+      <Model url="models/ice_tank.glb" position={[-3.7, 0, -2.4]} />
       {([[1.9, 0, 5.3, 8], [1.9, 0.25, 5.3, -5], [2.45, 0, 5.4, -12], [-1.9, 0, 5.3, 15]] as const).map(([x, y, z, turn]) => (
-        <Model key={`${x},${y}`} url="/models/supply_crate.glb" position={[x, y, z]} rotationY={(turn * Math.PI) / 180} />
+        <Model key={`${x},${y}`} url="models/supply_crate.glb" position={[x, y, z]} rotationY={(turn * Math.PI) / 180} />
       ))}
     </>
   );

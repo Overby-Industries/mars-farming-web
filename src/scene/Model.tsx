@@ -5,11 +5,11 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 
 export const MODELS = [
-  '/models/regolith_bed.glb',
-  '/models/led_bar.glb',
-  '/models/ice_tank.glb',
-  '/models/supply_crate.glb',
-  '/models/airlock.glb',
+  'models/regolith_bed.glb',
+  'models/led_bar.glb',
+  'models/ice_tank.glb',
+  'models/supply_crate.glb',
+  'models/airlock.glb',
 ];
 
 // the models use no Draco or Meshopt compression, so no decoders are fetched

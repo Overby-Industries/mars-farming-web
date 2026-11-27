@@ -12,6 +12,9 @@
   --color-btn-press: rgb(128 64 31);
 }
 
+/* a phone held sideways, or another short window */
+@custom-variant short (@media (max-height: 480px));
+
 :root {
   color-scheme: dark;
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import * as THREE from 'three';
 import type { FarmGame } from '../game/farmGame.ts';
 import type { SlotAnchors } from '../game/slotAnchors.ts';
@@ -12,13 +12,31 @@ import { MarsSurface } from './MarsSurface.tsx';
 import { SkyAndLights } from './SkyAndLights.tsx';
 import { SlotButtonPlacer } from './SlotButtonPlacer.tsx';
 
-// game time passes with the frames that are drawn: a hidden tab pauses the farm
+// Game time passes with the frames that are drawn. A gap of a second or more means the tab was hidden or stalled: that time does not
+// count, so the farm pauses while out of sight.
 function SimClock({ game }: { game: FarmGame }) {
-  useFrame((_, delta) => game.tick(delta));
+  useFrame((_, delta) => {
+    if (delta < 1) game.tick(delta);
+  });
   return null;
 }
 
-export default function DomeCanvas({ game, anchors, compact }: { game: FarmGame; anchors: SlotAnchors; compact: boolean }) {
+// inside Suspense, so it appears only once the models around it have loaded
+function SceneReady({ onReady }: { onReady?: () => unknown }) {
+  useEffect(() => {
+    onReady?.(); // not returned: React would take a returned promise for the effect's clean-up
+  }, [onReady]);
+  return null;
+}
+
+interface Props {
+  game: FarmGame;
+  anchors: SlotAnchors;
+  compact: boolean;
+  onReady?: () => unknown;
+}
+
+export default function DomeCanvas({ game, anchors, compact, onReady }: Props) {
   return (
     <Canvas
       shadows="percentage"
@@ -40,6 +58,7 @@ export default function DomeCanvas({ game, anchors, compact }: { game: FarmGame;
           <Bed key={bed} game={game} bed={bed} anchors={anchors} />
         ))}
         <SlotButtonPlacer game={game} anchors={anchors} />
+        <SceneReady onReady={onReady} />
       </Suspense>
     </Canvas>
   );

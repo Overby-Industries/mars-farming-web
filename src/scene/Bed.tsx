@@ -36,7 +36,7 @@ function Plant({ game, view, anchors }: { game: FarmGame; view: SlotView; anchor
 
 // The LED bar above a bed, its two hanger wires and the pink light it gives when the lamps are on.
 function GrowLight({ game, bed, position }: { game: FarmGame; bed: number; position: [number, number, number] }) {
-  const object = useModel('/models/led_bar.glb');
+  const object = useModel('models/led_bar.glb');
   const light = useRef<THREE.PointLight>(null);
   const led = useMemo(() => {
     let found: THREE.MeshStandardMaterial | null = null;
@@ -101,7 +101,7 @@ export function Bed({ game, bed, anchors }: { game: FarmGame; bed: number; ancho
   const position = bedPosition(bed, snapshot.beds.length) as [number, number, number];
   return (
     <>
-      <Model url="/models/regolith_bed.glb" position={position} />
+      <Model url="models/regolith_bed.glb" position={position} />
       <GrowLight game={game} bed={bed} position={[position[0], position[1] + LIGHT_HEIGHT, position[2]]} />
       {SLOT_OFFSETS.map((_, slot) => {
         const view = snapshot.slots.find((s) => s.bed === bed && s.slot === slot)!;

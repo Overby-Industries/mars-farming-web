@@ -1,5 +1,4 @@
 import type { FarmGame, Snapshot } from '../../game/farmGame.ts';
-import type { SpeciesKey } from '../../rules/types.ts';
 import { Bar } from './Bar.tsx';
 
 export function SlotPanel({ game, snapshot, compact }: { game: FarmGame; snapshot: Snapshot; compact: boolean }) {
@@ -40,11 +39,6 @@ export function SlotPanel({ game, snapshot, compact }: { game: FarmGame; snapsho
         <Bar label="Growth" value={plant?.progress ?? 0} colour="#8bd35a" />
         <Bar label="Health" value={plant?.health ?? 0} colour="#e8a33d" />
       </div>
-      <select className="hud-btn w-full" aria-label="Crop to sow" value={snapshot.crop} onChange={(e) => game.setCrop(e.target.value as SpeciesKey)}>
-        {game.species.map((s) => (
-          <option key={s.key} value={s.key}>{s.name} ({s.daysToMature.toFixed(0)} days)</option>
-        ))}
-      </select>
       <div className={compact ? 'grid grid-cols-3 gap-1.5 [&>button]:px-1 [&>button]:text-[13px]' : 'flex flex-col gap-1.5'}>
         <button type="button" className="hud-btn" disabled={!!plant} onClick={() => game.sow()}>{compact ? 'Sow' : 'Sow this slot'}</button>
         <button type="button" className="hud-btn" onClick={() => game.sowBed()}>{compact ? 'Sow bed' : 'Sow the whole bed'}</button>
