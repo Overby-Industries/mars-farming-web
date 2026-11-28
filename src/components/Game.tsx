@@ -1,16 +1,19 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { keepBest, loadBest } from '../game/best.ts';
 import { FarmGame } from '../game/farmGame.ts';
 import type { MissionResult } from '../game/mission.ts';
 import { SlotAnchors } from '../game/slotAnchors.ts';
+import { Training } from '../game/training.ts';
 import { onPortalPause, reportGameStart, reportLoading, reportReady, reportWin } from '../portal/gamepix.ts';
 import { loadFarmRules } from '../rules/load.ts';
+import { coachVoice } from './coachVoice.ts';
 import { Hud } from './hud/Hud.tsx';
 import { BriefingCard, WinCard } from './MissionCards.tsx';
 import { SlotButtons } from './SlotButtons.tsx';
+import { TutorialPanel, TutorialPointer } from './Tutorial.tsx';
 import { useMediaQuery } from './useMediaQuery.ts';
 
 const newSeed = () => 1 + Math.floor(Math.random() * 1_000_000);
@@ -35,6 +38,27 @@ export function Game() {
   const [best, setBest] = useState<MissionResult | null>(null);
   const compact = useMediaQuery(COMPACT);
   const phase = useMissionPhase(game);
+  const [training, setTraining] = useState<Training | null>(null);
+  const compactNow = useRef(compact);
+  compactNow.current = compact;
+
+  // the browser lists its voices a moment after it is first asked
+  useEffect(() => {
+    coachVoice.subscribe(() => {})();
+  }, []);
+
+  // How to play: the tutorial on a practice bed; the round (or the briefing) waits and comes back when it ends
+  const startTutorial = useCallback(() => {
+    if (!game || game.getSnapshot().mission.phase === 'training') return;
+    game.startTraining(newSeed());
+    setTraining(new Training(game, () => compactNow.current));
+    reportGameStart();
+  }, [game]);
+  const endTutorial = useCallback(() => {
+    coachVoice.stop();
+    game?.endTraining();
+    setTraining(null);
+  }, [game]);
 
   useEffect(() => {
     setBest(loadBest());
@@ -54,6 +78,7 @@ export function Game() {
     return onPortalPause((paused) => {
       game.setHeld(paused);
       setHeld(paused);
+      if (paused) coachVoice.stop();
     });
   }, [game]);
 
@@ -84,9 +109,15 @@ export function Game() {
     <main className="fixed inset-0 touch-none" inert={held}>
       {game ? (
         <>
-          <DomeCanvas game={game} anchors={anchors} compact={compact} onReady={reportReady} />
+          <DomeCanvas game={game} anchors={anchors} compact={compact} coach={!!training} onReady={reportReady} />
           <SlotButtons game={game} anchors={anchors} />
-          <Hud game={game} compact={compact} />
+          <Hud
+            game={game}
+            compact={compact}
+            coach={training && <TutorialPanel training={training} compact={compact} onEnd={endTutorial} />}
+            onHowToPlay={startTutorial}
+          />
+          {training && <TutorialPointer training={training} held={held} />}
           {phase === 'briefing' && (
             <BriefingCard
               best={best}
@@ -94,6 +125,7 @@ export function Game() {
                 game.start();
                 reportGameStart();
               }}
+              onTutorial={startTutorial}
             />
           )}
           {phase === 'won' && game.getSnapshot().mission.result && (

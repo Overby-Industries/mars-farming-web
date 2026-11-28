@@ -11,6 +11,12 @@ round. After winning you can keep growing in the same dome or start a new one.
 Sow a slot with **+**; it plants the crop picked under **+ sows**. When a plant needs something, the button over it says **Water**,
 **Feed**, **Harvest** or **Clear**. Click or tap a slot to see how its plant is doing, drag to turn the view, scroll or pinch to zoom.
 
+**How to play** runs the full game's six-lesson tutorial on a practice bed: sow, grow, water, harvest, check on a plant, and ask
+what to do next. A coach reads it aloud in the browser's own voice (male, female or off; the words are always on screen), **Show me**
+does a step with a pointer on the real controls, **Watch it all** plays the whole thing, and the waiting can be skipped. Your own farm is
+put aside and comes back when it ends. **What now?**, beside the speeds, says the most useful thing to do at any time.
+**← Overby Industries**, at the top, leads back to the main site.
+
 ## How it is built
 
 - **Next.js** (App Router, exported as a static site), **React** and **TypeScript**, styled with **Tailwind CSS**.
@@ -25,7 +31,8 @@ Sow a slot with **+**; it plants the crop picked under **+ sows**. When a plant 
 ```
 src/app/         the page
 src/components/  the panels and the floating slot buttons (ordinary page elements)
-src/game/        the game around the rules: time, actions, slot buttons, the mission (no three.js or React, so the tests can play it)
+src/game/        the game around the rules: time, actions, slot buttons, the mission, the tutorial and the hints (no three.js or React,
+                 so the tests can play it; training.ts and advisor.ts are the same in both browser sims, place.ts holds what differs)
 src/rules/       typed access to the WebAssembly rules
 src/scene/       the 3D dome (Three.js)
 tests/           node --test
@@ -54,8 +61,8 @@ npm run gamepix  # builds dist/mars-farming-gamepix.zip
 The ZIP is the game as [GamePix](https://partners.gamepix.com/guidelines/submission) asks for it: `index.html` at the top, every file
 loaded by a relative path (it runs from any folder), the [GamePix SDK](https://partners.gamepix.com/sdk/doc/javascript) ahead of the
 game (it reports loading, the start of play and a won mission, and pauses when GamePix asks; the game requests no ads itself), the
-title "Mars Farming" with no Lite badge, and no outside links. The command leaves that build in `out/` too; `npm run build` puts the ordinary one
-back.
+title "Mars Farming" without the button back to Overby Industries, and no outside links (GamePix allows none). The coach's voice stops
+when GamePix pauses the game. The command leaves that build in `out/` too; `npm run build` puts the ordinary one back.
 
 ## Updating the rules
 

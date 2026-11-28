@@ -41,7 +41,7 @@ export function SlotPanel({ game, snapshot, compact }: { game: FarmGame; snapsho
       </div>
       <div className={compact ? 'grid grid-cols-3 gap-1.5 [&>button]:px-1 [&>button]:text-[13px]' : 'flex flex-col gap-1.5'}>
         <button type="button" className="hud-btn" disabled={!!plant} onClick={() => game.sow()}>{compact ? 'Sow' : 'Sow this slot'}</button>
-        <button type="button" className="hud-btn" onClick={() => game.sowBed()}>{compact ? 'Sow bed' : 'Sow the whole bed'}</button>
+        <button type="button" className="hud-btn" data-train="sow-bed" onClick={() => game.sowBed()}>{compact ? 'Sow bed' : 'Sow the whole bed'}</button>
         <button type="button" className="hud-btn" onClick={() => game.water()}>{compact ? 'Water +2 L' : 'Water the bed (+2 L)'}</button>
         <button type="button" className="hud-btn" onClick={() => game.feed()}>{compact ? 'Feed +1' : 'Feed the bed (+1 unit)'}</button>
         <button type="button" className="hud-btn" disabled={!plant?.ready} onClick={() => game.harvest()}>Harvest</button>

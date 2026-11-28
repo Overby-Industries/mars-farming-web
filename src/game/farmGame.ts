@@ -4,6 +4,8 @@
 
 import { Stage } from '../rules/types.ts';
 import type { BedInfo, FarmRules, PlantInfo, RulesBay, Species, SpeciesKey, Status } from '../rules/types.ts';
+import { describeSlot, whatNow } from './advisor.ts';
+import type { Advice, AdviceInput } from './advisor.ts';
 import { makeDomeBay, SLOTS_PER_BED } from './dome.ts';
 import { cropsHarvested, MISSION, missionDone, missionStars } from './mission.ts';
 import type { MissionResult } from './mission.ts';
@@ -42,7 +44,8 @@ export interface Message {
 }
 
 // briefing: the goal is shown and time waits. playing: the round. won: the result is shown and time waits. free: carrying on after it.
-export type MissionPhase = 'briefing' | 'playing' | 'won' | 'free';
+// training: the tutorial, on a practice bed of its own (training.ts).
+export type MissionPhase = 'briefing' | 'playing' | 'won' | 'free' | 'training';
 
 export interface MissionView {
   phase: MissionPhase;
@@ -50,6 +53,22 @@ export interface MissionView {
   foodKg: number;
   plantsLost: number;
   result: MissionResult | null;
+  returnsTo: MissionPhase | null; // during the tutorial: where the player goes back to when it ends
+}
+
+export interface ShownAdvice extends Advice {
+  id: number;
+}
+
+// the player's own round, set aside while the tutorial runs
+interface Round {
+  bay: RulesBay;
+  phase: MissionPhase;
+  plantsLost: number;
+  result: MissionResult | null;
+  selected: SlotRef | null;
+  crop: SpeciesKey;
+  speed: number;
 }
 
 export interface Snapshot {
@@ -61,6 +80,8 @@ export interface Snapshot {
   speed: number;
   message: Message | null;
   mission: MissionView;
+  advice: ShownAdvice | null; // what "What now?" said last
+  asked: number; // how many times it has been pressed
 }
 
 export interface GameOptions {
@@ -95,6 +116,10 @@ export class FarmGame {
   private speed: number = DEFAULT_SPEED;
   private message: Message | null = null;
   private sinceSnapshot = 0;
+  private advice: ShownAdvice | null = null;
+  private adviceId = 0;
+  private asked = 0;
+  private aside: Round | null = null;
   private lastHour = 6; // the rules start a bay at 06:00
   private held = false; // a portal (GamePix) has paused the game; the player's speed is kept
   private disposed = false;
@@ -108,8 +133,8 @@ export class FarmGame {
     this.snapshot = this.takeSnapshot();
   }
 
-  private newBay(seed: number): RulesBay {
-    const { beds, startCrop, startSlots } = this.options;
+  private newBay(seed: number, startCrop = this.options.startCrop): RulesBay {
+    const { beds, startSlots } = this.options;
     const bay = makeDomeBay(this.rules, seed, beds);
     if (startCrop) {
       for (const slot of startSlots) bay.plant(0, slot, startCrop);
@@ -165,7 +190,10 @@ export class FarmGame {
         foodKg: status.harvestedKg,
         plantsLost: this.plantsLost,
         result: this.result,
+        returnsTo: this.aside?.phase ?? null,
       },
+      advice: this.advice,
+      asked: this.asked,
     };
   }
 
@@ -208,6 +236,7 @@ export class FarmGame {
     this.crop = 'lettuce';
     this.speed = DEFAULT_SPEED;
     this.message = null;
+    this.advice = null;
     this.lastHour = 6;
     this.publish();
   }
@@ -225,6 +254,67 @@ export class FarmGame {
     };
   }
 
+  // ---- the tutorial -----------------------------------------------------------------------------
+
+  // The tutorial (training.ts) plays on a practice bed of its own; the player's round waits and comes back when it ends.
+  startTraining(seed = this.options.seed + 1): void {
+    if (this.disposed || this.phase === 'training') return;
+    const { bay, phase, plantsLost, result, selected, crop, speed } = this;
+    this.aside = { bay, phase, plantsLost, result, selected, crop, speed };
+    this.bay = this.newBay(seed, null);
+    this.phase = 'training';
+    this.plantsLost = 0;
+    this.result = null;
+    this.selected = null;
+    this.crop = this.species.reduce((a, b) => (b.daysToMature < a.daysToMature ? b : a)).key; // the quickest keeps the lessons short
+    this.speed = 0; // time waits until a lesson starts it
+    this.message = null;
+    this.advice = null;
+    this.publish();
+  }
+
+  endTraining(): void {
+    if (this.disposed || this.phase !== 'training' || !this.aside) return;
+    const round = this.aside;
+    this.aside = null;
+    this.bay.delete();
+    this.bay = round.bay;
+    this.phase = round.phase;
+    this.plantsLost = round.plantsLost;
+    this.result = round.result;
+    this.selected = round.selected;
+    this.crop = round.crop;
+    this.speed = round.speed;
+    this.message = null;
+    this.advice = null;
+    this.publish();
+  }
+
+  // ---- hints ------------------------------------------------------------------------------------
+
+  private adviceInput(): AdviceInput {
+    return { bay: this.bay, species: this.species, crop: this.crop, playing: this.phase === 'playing' };
+  }
+
+  // The "What now?" button: the most useful thing to do right now (advisor.ts).
+  askWhatNow(): ShownAdvice {
+    this.advice = { ...whatNow(this.adviceInput()), id: ++this.adviceId };
+    this.asked++;
+    this.publish();
+    return this.advice;
+  }
+
+  dismissAdvice(): void {
+    if (!this.advice) return;
+    this.advice = null;
+    this.publish();
+  }
+
+  // a slot in words, as the tutorial's coach describes it
+  describe(ref: SlotRef): string {
+    return describeSlot(this.adviceInput(), ref.bed, ref.slot);
+  }
+
   // ---- time -------------------------------------------------------------------------------------
 
   // Called once per drawn frame with the real time since the last one.
@@ -232,6 +322,21 @@ export class FarmGame {
     if (this.disposed || this.held || this.phase === 'briefing' || this.phase === 'won') return;
     if (this.speed <= 0 || realSeconds <= 0) return;
     this.bay.advance(Math.min(realSeconds * this.speed, MAX_HOURS_PER_TICK));
+    const news = this.readEvents();
+    this.sinceSnapshot += realSeconds;
+    if (news || this.sinceSnapshot >= SNAPSHOT_SECONDS) this.publish();
+  }
+
+  // a jump ahead of the clock (the tutorial skips its waits)
+  skip(hours: number): void {
+    if (this.disposed) return;
+    this.bay.advance(hours);
+    this.readEvents();
+    this.publish();
+  }
+
+  // what happened while time passed: a ripe crop or a lost plant is worth a line
+  private readEvents(): boolean {
     let news = false;
     for (const event of this.bay.takeEvents()) {
       if (event.type === 'stageChanged' && event.value === Stage.Ready) {
@@ -246,8 +351,7 @@ export class FarmGame {
         news = true;
       }
     }
-    this.sinceSnapshot += realSeconds;
-    if (news || this.sinceSnapshot >= SNAPSHOT_SECONDS) this.publish();
+    return news;
   }
 
   setHeld(held: boolean): void {
@@ -349,5 +453,7 @@ export class FarmGame {
     this.disposed = true;
     this.listeners.clear();
     this.bay.delete();
+    this.aside?.bay.delete();
+    this.aside = null;
   }
 }

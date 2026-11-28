@@ -33,10 +33,11 @@ interface Props {
   game: FarmGame;
   anchors: SlotAnchors;
   compact: boolean;
+  coach: boolean; // the tutorial's panel is open
   onReady?: () => unknown;
 }
 
-export default function DomeCanvas({ game, anchors, compact, onReady }: Props) {
+export default function DomeCanvas({ game, anchors, compact, coach, onReady }: Props) {
   return (
     <Canvas
       shadows="percentage"
@@ -49,7 +50,7 @@ export default function DomeCanvas({ game, anchors, compact, onReady }: Props) {
     >
       <SimClock game={game} />
       <SkyAndLights game={game} shadowMapSize={compact ? 1024 : 2048} />
-      <CameraRig compact={compact} />
+      <CameraRig compact={compact} coach={coach} />
       <Suspense fallback={null}>
         <MarsSurface />
         <DomeShell />

@@ -85,8 +85,19 @@ body {
   animation: pulse-soft 1.25s ease-in-out infinite;
 }
 
+/* the tutorial's ring around the control to use */
+@keyframes ring-pulse {
+  0%, 100% { box-shadow: 0 0 8px 1px rgb(255 224 138 / 0.35); opacity: 0.75; }
+  50% { box-shadow: 0 0 16px 5px rgb(255 224 138 / 0.55); opacity: 1; }
+}
+
+@utility animate-ring {
+  animation: ring-pulse 1.25s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-pulse-soft {
+  .animate-pulse-soft,
+  .animate-ring {
     animation: none;
   }
 }

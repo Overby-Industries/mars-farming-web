@@ -15,8 +15,9 @@ const SIDEWAYS_DISTANCE = 2.7; // a phone held sideways is short, so come closer
 const HALF_BED = 0.8; // half the width that must stay in view, so narrow screens step back
 const SIDE_PANEL = 296; // pixels the compact layout's side panel covers when a phone is held sideways (Hud.tsx, landscape:w-72)
 const DESKTOP_PANELS = 636; // pixels the two side panels of the wide layout cover between them (Hud.tsx, w-80 and w-72)
+const COACH_DROP = 0.2; // sideways, the tutorial's panel covers the top: the bed moves down this share of the height
 
-export function CameraRig({ compact }: { compact: boolean }) {
+export function CameraRig({ compact, coach }: { compact: boolean; coach: boolean }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as { update(): void } | null;
   const width = useThree((s) => s.size.width);
@@ -42,11 +43,11 @@ export function CameraRig({ compact }: { compact: boolean }) {
 
   // on a phone the panel covers the bottom of the screen, or the right side when held sideways: the picture is shifted clear of it
   useEffect(() => {
-    if (sideways) camera.setViewOffset(width, height, Math.round(SIDE_PANEL / 2), 0, width, height);
+    if (sideways) camera.setViewOffset(width, height, Math.round(SIDE_PANEL / 2), coach ? -Math.round(height * COACH_DROP) : 0, width, height);
     else if (compact) camera.setViewOffset(width, height, 0, Math.round(height * 0.12), width, height);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
-  }, [camera, compact, sideways, width, height]);
+  }, [camera, compact, sideways, coach, width, height]);
 
   return (
     <OrbitControls

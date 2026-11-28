@@ -6,6 +6,15 @@ import { CropPicker } from './CropPicker.tsx';
 export function MissionPanel({ game, snapshot }: { game: FarmGame; snapshot: Snapshot }) {
   const { phase, cropsDone, foodKg } = snapshot.mission;
   const finished = phase === 'won' || phase === 'free';
+  if (phase === 'training') {
+    return (
+      <section aria-label="Mission" className="hud-panel flex flex-col gap-2 p-3">
+        <h2 className="text-sm font-bold text-rust-glow">Tutorial: a practice bed</h2>
+        <p className="text-[13px]">What you grow here does not count toward the mission.</p>
+        <CropPicker game={game} snapshot={snapshot} />
+      </section>
+    );
+  }
   return (
     <section aria-label="Mission" className="hud-panel flex flex-col gap-2 p-3">
       <h2 className="text-sm font-bold text-rust-glow">{finished ? 'Mission complete ✓' : 'Mission: feed the first crew'}</h2>

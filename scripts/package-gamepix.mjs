@@ -3,7 +3,7 @@
 //   npm run gamepix
 //
 // The GamePix build loads its own files by relative paths (it runs from whatever folder GamePix puts it in), carries the GamePix SDK
-// ahead of the game's scripts, is called "Mars Farming" with no Lite badge, and links nowhere. It is left in out/ as well;
+// ahead of the game's scripts, is called "Mars Farming" without the button back to Overby Industries, and links nowhere. It is left in out/ as well;
 // "npm run build" puts the ordinary build back.
 // GamePix guidelines: https://partners.gamepix.com/guidelines/submission  SDK: https://partners.gamepix.com/sdk/doc/javascript
 
@@ -54,6 +54,7 @@ if (!page.includes('<title>Mars Farming</title>')) fail('the page is not titled 
 for (const name of wanted.filter((n) => /\.(html|js|mjs|css|json)$/.test(n))) {
   const text = name === 'index.html' ? page : readFileSync(join(out, name), 'utf8');
   if (/itch\.io/i.test(text)) fail(`${name} mentions itch.io`);
+  if (/overbyindustries\.space/i.test(text)) fail(`${name} has a link to overbyindustries.space: GamePix allows no outside links`);
 }
 const long = wanted.filter((name) => name.length > 240);
 if (long.length > 0) fail(`file paths longer than 240 characters: ${long.join(', ')}`);

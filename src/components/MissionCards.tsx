@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { MISSION } from '../game/mission.ts';
 import type { MissionResult } from '../game/mission.ts';
+import { HomeLink } from './hud/HomeLink.tsx';
 
 // The cards that open and close a round. The farm waits while one is showing.
 function Card({ label, children }: { label: string; children: ReactNode }) {
@@ -26,7 +27,7 @@ function Stars({ count }: { count: number }) {
 
 const mainButton = 'min-h-10 cursor-pointer rounded border border-rust-glow bg-rust px-5 py-2 font-semibold text-white hover:brightness-110';
 
-export function BriefingCard({ best, onStart }: { best: MissionResult | null; onStart: () => void }) {
+export function BriefingCard({ best, onStart, onTutorial }: { best: MissionResult | null; onStart: () => void; onTutorial: () => void }) {
   return (
     <Card label="Your mission">
       <h1 className="text-xl font-bold tracking-wide text-rust">MARS FARMING</h1>
@@ -44,7 +45,11 @@ export function BriefingCard({ best, onStart }: { best: MissionResult | null; on
         A ★ each for finishing, losing no plants, and finishing by sol {MISSION.starSol}.
         {best && <><br /><span className="text-sand">Your best: {'★'.repeat(best.stars)} on sol {best.sols}</span></>}
       </p>
-      <button type="button" className={mainButton} onClick={onStart} autoFocus>Start growing</button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <button type="button" className={mainButton} onClick={onStart} autoFocus>Start growing</button>
+        <button type="button" className="hud-btn min-h-10 px-4" onClick={onTutorial}>How to play</button>
+      </div>
+      <HomeLink className="self-center" />
     </Card>
   );
 }
@@ -72,6 +77,7 @@ export function WinCard({ result, best, onPlayAgain, onKeepGrowing }: {
         <button type="button" className={mainButton} onClick={onPlayAgain} autoFocus>Play again</button>
         <button type="button" className="hud-btn min-h-10 px-4" onClick={onKeepGrowing}>Keep growing</button>
       </div>
+      <HomeLink className="self-center" />
     </Card>
   );
 }
