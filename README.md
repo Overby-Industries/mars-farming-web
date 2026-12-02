@@ -63,6 +63,7 @@ loaded by a relative path (it runs from any folder), the [GamePix SDK](https://p
 game (it reports loading, the start of play and a won mission, and pauses when GamePix asks; the game requests no ads itself), the
 title "Mars Farming" without the button back to Overby Industries, and no outside links (GamePix allows none). The coach's voice stops
 when GamePix pauses the game. The command leaves that build in `out/` too; `npm run build` puts the ordinary one back.
+How each of GamePix's guidelines is met, what is left to do in its dashboard and text for the listing are in [docs/gamepix.md](docs/gamepix.md).
 
 ## Updating the rules
 

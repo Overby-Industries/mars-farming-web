@@ -56,6 +56,18 @@ for (const name of wanted.filter((n) => /\.(html|js|mjs|css|json)$/.test(n))) {
   if (/itch\.io/i.test(text)) fail(`${name} mentions itch.io`);
   if (/overbyindustries\.space/i.test(text)) fail(`${name} has a link to overbyindustries.space: GamePix allows no outside links`);
 }
+// more of the guidelines, on what is about to be zipped
+const head = page.slice(0, page.indexOf('</head>'));
+if (!/<meta name="viewport"[^>]*user-scalable=no/i.test(head)) fail('the viewport does not turn off zooming (GamePix: user-scalable=NO)');
+if (!/touch-action:\s*none/i.test(page) || !/-ms-touch-action:\s*none/i.test(page)) fail('the body does not set touch-action and -ms-touch-action to none');
+if (head.indexOf(SDK_URL) < 0 || head.indexOf(SDK_URL) > head.indexOf('./_next/')) fail("the GamePix SDK is not ahead of the game's scripts");
+if (/<a\s[^>]*href=/i.test(page) || /target="_blank"/i.test(page)) fail('index.html has a link: GamePix allows none');
+if (/\b(lite|demo|trial)\b/i.test(page)) fail('index.html has a word that reads as a demo (Lite, demo, trial): GamePix does not approve demos');
+for (const name of wanted.filter((n) => /\.(html|js|mjs|css)$/.test(n))) {
+  const text = name === 'index.html' ? page : readFileSync(join(out, name), 'utf8');
+  if (/\blite\b/i.test(text)) fail(`${name} has the word "Lite": GamePix does not approve demos`);
+  if (/googletagmanager|google-analytics|\bgtag\(|analytics\.js|plausible\.io|matomo|mixpanel|hotjar/i.test(text)) fail(`${name} has analytics: GamePix allows none`);
+}
 const long = wanted.filter((name) => name.length > 240);
 if (long.length > 0) fail(`file paths longer than 240 characters: ${long.join(', ')}`);
 

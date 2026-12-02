@@ -164,7 +164,7 @@ export function TutorialPointer({ training, held }: { training: Training; held: 
     let frame = requestAnimationFrame(function loop(time) {
       const dt = Math.min(0.1, Math.max(0, (time - last) / 1000));
       last = time;
-      if (!heldRef.current) training.tick(dt, coach);
+      if (!heldRef.current && !document.hidden) training.tick(dt, coach);
       draw();
       frame = requestAnimationFrame(loop);
     });

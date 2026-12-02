@@ -21,7 +21,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className={GAMEPIX ? 'touch-none font-sans antialiased' : 'font-sans antialiased'}>{children}</body>
+      {/* GamePix: touch-action none on the body, and its older -ms- name; the 3D view handles its own touch */}
+      <body className="font-sans antialiased" style={{ msTouchAction: 'none', touchAction: 'none' }}>
+        {children}
+      </body>
     </html>
   );
 }

@@ -12,6 +12,8 @@ import { loadFarmRules } from '../rules/load.ts';
 import { coachVoice } from './coachVoice.ts';
 import { Hud } from './hud/Hud.tsx';
 import { BriefingCard, WinCard } from './MissionCards.tsx';
+import { LoadingScreen } from './LoadingScreen.tsx';
+import { SceneBoundary } from './SceneBoundary.tsx';
 import { SlotButtons } from './SlotButtons.tsx';
 import { TutorialPanel, TutorialPointer } from './Tutorial.tsx';
 import { useMediaQuery } from './useMediaQuery.ts';
@@ -39,6 +41,11 @@ export function Game() {
   const compact = useMediaQuery(COMPACT);
   const phase = useMissionPhase(game);
   const [training, setTraining] = useState<Training | null>(null);
+  const [ready, setReady] = useState(false);
+  const sceneReady = useCallback(() => {
+    setReady(true);
+    return reportReady();
+  }, []);
   const compactNow = useRef(compact);
   compactNow.current = compact;
 
@@ -72,14 +79,32 @@ export function Game() {
     reportWin();
   }, [game, phase]);
 
-  // in the GamePix build: no time passes and no clicks land while GamePix has paused the game
+  // The game waits while GamePix has paused it (around its ads) and while the page is hidden (GamePix: pause and resume with the Page
+  // Visibility API, and nothing on window focus, so a click outside its frame does not stop the game). The voice stops with either,
+  // and in a GamePix pause no clicks land.
+  const holds = useRef({ portal: false, hidden: false });
   useEffect(() => {
     if (!game) return;
-    return onPortalPause((paused) => {
-      game.setHeld(paused);
+    const apply = () => {
+      const hold = holds.current.portal || holds.current.hidden;
+      game.setHeld(hold);
+      if (hold) coachVoice.stop();
+    };
+    const onVisibility = () => {
+      holds.current.hidden = document.hidden;
+      apply();
+    };
+    onVisibility();
+    document.addEventListener('visibilitychange', onVisibility);
+    const stopPortal = onPortalPause((paused) => {
+      holds.current.portal = paused;
       setHeld(paused);
-      if (paused) coachVoice.stop();
+      apply();
     });
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      stopPortal();
+    };
   }, [game]);
 
   useEffect(() => {
@@ -107,9 +132,17 @@ export function Game() {
 
   return (
     <main className="fixed inset-0 touch-none" inert={held}>
-      {game ? (
+      {problem ? (
+        <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+          <h1 className="text-xl font-bold tracking-wide text-rust">MARS FARMING</h1>
+          <p className="max-w-sm text-sm text-sand">The farm could not start: {problem}</p>
+          <button type="button" className="hud-btn" onClick={() => window.location.reload()}>Try again</button>
+        </div>
+      ) : game ? (
         <>
-          <DomeCanvas game={game} anchors={anchors} compact={compact} coach={!!training} onReady={reportReady} />
+          <SceneBoundary onError={setProblem}>
+            <DomeCanvas game={game} anchors={anchors} compact={compact} coach={!!training} onReady={sceneReady} />
+          </SceneBoundary>
           <SlotButtons game={game} anchors={anchors} />
           <Hud
             game={game}
@@ -136,19 +169,10 @@ export function Game() {
               onKeepGrowing={() => game.keepGrowing()}
             />
           )}
+          {!ready && <LoadingScreen percent={50} />}
         </>
       ) : (
-        <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-          <h1 className="text-xl font-bold tracking-wide text-rust">MARS FARMING</h1>
-          {problem ? (
-            <>
-              <p className="max-w-sm text-sm text-sand">The farm could not start: {problem}</p>
-              <button type="button" className="hud-btn" onClick={() => window.location.reload()}>Try again</button>
-            </>
-          ) : (
-            <p className="text-sm text-sand">Building the dome…</p>
-          )}
-        </div>
+        <LoadingScreen percent={10} />
       )}
     </main>
   );
