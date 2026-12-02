@@ -1,17 +1,13 @@
 import type { FarmGame, Snapshot } from '../../game/farmGame.ts';
 import { Bar } from './Bar.tsx';
 import { clock } from './format.ts';
-import { HomeLink } from './HomeLink.tsx';
 
 export function StatusPanel({ game, snapshot }: { game: FarmGame; snapshot: Snapshot }) {
   const s = snapshot.status;
   const harvested = Object.entries(s.harvestedBySpecies).filter(([, kg]) => kg > 0);
   return (
     <section aria-label="Dome status" className="hud-panel flex flex-col gap-2 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <h1 className="text-base font-bold tracking-wide text-rust">DOME GREENHOUSE 1</h1>
-        <HomeLink />
-      </div>
+      <h1 className="text-base font-bold tracking-wide text-rust">DOME GREENHOUSE 1</h1>
       <dl className="text-sm leading-6">
         <div className="font-semibold">Sol {s.day}   {clock(s.clockH)}</div>
         <div>Sunlight {s.sunPpfd.toFixed(0)} µmol/m²/s</div>

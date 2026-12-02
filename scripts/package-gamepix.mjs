@@ -3,7 +3,7 @@
 //   npm run gamepix
 //
 // The GamePix build loads its own files by relative paths (it runs from whatever folder GamePix puts it in), carries the GamePix SDK
-// ahead of the game's scripts, is called "Mars Farming" without the button back to Overby Industries, and links nowhere. It is left in out/ as well;
+// ahead of the game's scripts, is called "Mars Farming", and links nowhere. It is left in out/ as well;
 // "npm run build" puts the ordinary build back.
 // GamePix guidelines: https://partners.gamepix.com/guidelines/submission  SDK: https://partners.gamepix.com/sdk/doc/javascript
 

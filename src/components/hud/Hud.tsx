@@ -8,7 +8,6 @@ import { AdviceBubble } from './AdviceBubble.tsx';
 import { CropPicker } from './CropPicker.tsx';
 import { clock } from './format.ts';
 import { HelpButtons } from './HelpButtons.tsx';
-import { HomeLink } from './HomeLink.tsx';
 import { MissionPanel } from './MissionPanel.tsx';
 import { SlotPanel } from './SlotPanel.tsx';
 import { SpeedBar } from './SpeedBar.tsx';
@@ -55,7 +54,6 @@ export function Hud({ game, compact, coach, onHowToPlay }: {
               ) : (
                 <span>Harvest {s.harvestedKg.toFixed(2)} kg</span>
               )}
-              <HomeLink />
             </section>
             {coach}
             <AdviceBubble game={game} snapshot={snapshot} />

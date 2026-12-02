@@ -19,7 +19,6 @@ all from the shared rules. The mission asks only for lettuce, radish and tomato;
 what to do next. A coach reads it aloud in the browser's own voice (male, female or off; the words are always on screen), **Show me**
 does a step with a pointer on the real controls, **Watch it all** plays the whole thing, and the waiting can be skipped. Your own farm is
 put aside and comes back when it ends. **What now?**, beside the speeds, says the most useful thing to do at any time.
-**← Overby Industries**, at the top, leads back to the main site.
 
 ## How it is built
 
@@ -67,7 +66,7 @@ npm run gamepix  # builds dist/mars-farming-gamepix.zip
 The ZIP is the game as [GamePix](https://partners.gamepix.com/guidelines/submission) asks for it: `index.html` at the top, every file
 loaded by a relative path (it runs from any folder), the [GamePix SDK](https://partners.gamepix.com/sdk/doc/javascript) ahead of the
 game (it reports loading, the start of play and a won mission, and pauses when GamePix asks; the game requests no ads itself), the
-title "Mars Farming" without the button back to Overby Industries, and no outside links (GamePix allows none). The coach's voice stops
+title "Mars Farming", and no links (GamePix allows none). The coach's voice stops
 when GamePix pauses the game. The command leaves that build in `out/` too; `npm run build` puts the ordinary one back.
 How each of GamePix's guidelines is met, what is left to do in its dashboard and text for the listing are in [docs/gamepix.md](docs/gamepix.md).
 

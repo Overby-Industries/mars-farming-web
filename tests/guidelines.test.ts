@@ -1,5 +1,5 @@
 // GamePix's guidelines (https://partners.gamepix.com/guidelines/submission), checked on the game's source: no system pop-ups, no new
-// windows, no analytics, and no web address except the button back to Overby Industries, which the GamePix build leaves out.
+// windows, no analytics, and no web address at all.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -29,11 +29,9 @@ test('the game has no system pop-ups, new windows, page changes or analytics', (
   assert.deepEqual(found, []);
 });
 
-test('the only web address in the game is the button back to Overby Industries, and the GamePix build hides it', () => {
+test('the game has no web address in it, so there is no link out of the game', () => {
   const withAddress = files.filter((file) => /https?:\/\//.test(code(file))).map((file) => relative(src, file).replaceAll('\\', '/'));
-  assert.deepEqual(withAddress, ['components/hud/HomeLink.tsx']);
-  const home = code(join(src, 'components/hud/HomeLink.tsx'));
-  assert.match(home, /if \(GAMEPIX\) return null;[\s\S]*href=/, 'the link must come after the GamePix check');
+  assert.deepEqual(withAddress, []);
 });
 
 test('the game never asks the browser for something from another site', () => {

@@ -11,7 +11,7 @@ GamePix dashboard, and gives text for the listing.
 | Sound stops during ads, when the browser is paused or a call comes in | The only sound is the tutorial's spoken coach, in the browser's own voice. It stops when GamePix pauses the game and when the page is hidden or left. There is no music or effects. |
 | The game pauses during ads | GamePix's pause and resume events hold the game: time stops and clicks are blocked. |
 | Ads between levels only, none on a timer | The game asks for no ads. |
-| No external links | None in the GamePix build: the button back to Overby Industries is left out, and `npm run gamepix` stops if a link, an itch.io mention or an address of that site gets in. A test scans the source for stray addresses. |
+| No external links | None: the game has no link or web address in it. `npm run gamepix` stops if a link, an itch.io mention or an address of Overby Industries gets in, and a test scans the source for stray addresses. |
 | Resources by relative path | Every file loads by a relative path (checked when the ZIP is made, and played from a sub-folder). |
 | No analytics, ads or third-party SDKs | None; the GamePix SDK is the only one, and the ZIP builder checks for analytics. |
 | Works in a 640x480 frame | Played through at 640x480. Below 980 px wide or 560 px tall the layout is the compact one. |
