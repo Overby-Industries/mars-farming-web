@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { MARS_DOME_SETTINGS, makeDomeBay, SLOTS_PER_BED } from '../src/game/dome.ts';
 import { DEFAULT_SPEED, FarmGame, MAX_HOURS_PER_TICK } from '../src/game/farmGame.ts';
 import { slotState } from '../src/game/slotState.ts';
-import { Stage } from '../src/rules/types.ts';
+import { SPECIES_KEYS, Stage } from '../src/rules/types.ts';
 import { loadTestRules } from './helpers.ts';
 
 // runs the game as the page does, one drawn frame at a time
@@ -26,9 +26,26 @@ async function startedGame(options: ConstructorParameters<typeof FarmGame>[1] = 
   return game;
 }
 
-test('the rules load and know the four crops', async () => {
+test('the rules load and know the crops, the first four first, and the groups the picker sorts them into', async () => {
   const rules = await loadTestRules();
-  assert.deepEqual(rules.speciesList().map((s) => s.key), ['lettuce', 'radish', 'tomato', 'potato']);
+  const species = rules.speciesList();
+  assert.deepEqual(species.map((s) => s.key), [...SPECIES_KEYS]);
+  assert.deepEqual(species.slice(0, 4).map((s) => s.key), ['lettuce', 'radish', 'tomato', 'potato']);
+  const groups = rules.groupList();
+  assert.deepEqual(groups.map((g) => g.key), ['greens', 'roots', 'fruit', 'grains', 'legumes']);
+  assert.ok(groups.every((g) => g.name.length > 0 && g.label.length > 0 && g.label.length <= 8), 'every group has a name and a label short enough for a tab');
+  for (const group of groups) {
+    const members = species.filter((s) => s.group === group.key);
+    assert.ok(members.length >= 4 && members.length <= 7, `${group.key} holds ${members.length} crops: few enough to scan`);
+  }
+  assert.equal(species.length, 29);
+  assert.ok(species.every((s) => s.kcalPerKg > 0 && s.daysToMature > 0), 'every crop gives food and takes time');
+  // the protein of the same food entries (USDA): a few grams a kilo of lettuce, hundreds of a soybean; never more energy than the food holds
+  assert.ok(species.every((s) => s.proteinPerKg > 5 && s.proteinPerKg < 400 && 4 * s.proteinPerKg < s.kcalPerKg), 'every crop carries some protein');
+  assert.equal(species.find((s) => s.key === 'soybean')!.proteinPerKg, 364.9);
+  assert.equal(species.find((s) => s.key === 'lettuce')!.proteinPerKg, 13.6);
+  // the quickest crop (the tutorial sows it) stays the radish
+  assert.equal(species.reduce((a, b) => (b.daysToMature < a.daysToMature ? b : a)).key, 'radish');
 });
 
 test('a Mars dome bay takes every setting', async () => {

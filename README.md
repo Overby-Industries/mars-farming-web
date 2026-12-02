@@ -1,8 +1,8 @@
 # Mars Farming Lite (browser edition)
 
 Grow food in a glass dome greenhouse on Mars, free in the browser. This is the **Lite** edition: one dome with one growing bed of eight
-slots, four crops (lettuce, radish, tomato and potato), and the day and night of a Martian greenhouse. The full game for Windows is on
-itch.io: <https://overby-industries.itch.io/mars-farming>.
+slots, 29 crops (lettuce, radish, tomato and potato, and wheat, rice, maize, lentils, chickpeas, soybeans and many more), and the day and
+night of a Martian greenhouse. The full game for Windows is on itch.io: <https://overby-industries.itch.io/mars-farming>.
 
 **The mission:** feed the dome's first crew. Harvest lettuce, radish and tomato, and 2 kg of food in all; a round takes a few minutes
 at 16x. It earns a star each for finishing, for losing no plants and for finishing by sol 130, and the browser remembers your best
@@ -10,6 +10,10 @@ round. After winning you can keep growing in the same dome or start a new one.
 
 Sow a slot with **+**; it plants the crop picked under **+ sows**. When a plant needs something, the button over it says **Water**,
 **Feed**, **Harvest** or **Clear**. Click or tap a slot to see how its plant is doing, drag to turn the view, scroll or pinch to zoom.
+
+The picker sorts the 29 crops into five groups, so any of them is two taps away: leafy greens, roots and tubers, fruit and vegetables,
+grains and seeds, and beans, peas and lentils. Each crop has its own look, growing time, yield and food value (calories per kilogram),
+all from the shared rules. The mission asks only for lettuce, radish and tomato; the rest are yours to try.
 
 **How to play** runs the full game's six-lesson tutorial on a practice bed: sow, grow, water, harvest, check on a plant, and ask
 what to do next. A coach reads it aloud in the browser's own voice (male, female or off; the words are always on screen), **Show me**
@@ -24,8 +28,10 @@ put aside and comes back when it ends. **What now?**, beside the speeds, says th
 - The farm rules are the C++ library [farming-shared-rules-library](https://github.com/Overby-Industries/farming-shared-rules-library),
   compiled to single-threaded **WebAssembly**. They run in the browser and need no special server headers. The built files are in
   `public/wasm/`, so building the site needs no C++ tools.
-- The plants are drawn by a TypeScript port of the desktop game's C++ plant code. A test checks them against meshes the desktop code
-  made (`tests/fixtures/plants-desktop.json`).
+- The plants are drawn by a TypeScript port of the desktop game's C++ plant code (`src/scene/plants/`: `plantMesh.ts` draws the first
+  four crops and chooses the drawing of the rest, `cropRecipes.ts` has the other 25, `plantParts.ts` the parts they share). A test
+  checks all 29 crops, in twelve states of growth and health each, against meshes the desktop code made
+  (`tests/fixtures/plants-desktop.json`); the triangles matched to within a micrometre when the fixture was made.
 - The bed, LED bar, ice tank, supply crates and airlock are the desktop game's Blender models (`public/models/`).
 
 ```

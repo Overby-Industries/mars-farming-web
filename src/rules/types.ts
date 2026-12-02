@@ -1,7 +1,25 @@
 // What the WebAssembly rules give back. The rules are farming-shared-rules-library (C++); its browser binding is
 // bindings/web/farm_bindings.cpp there, and these types describe it. Keep the two together.
 
-export type SpeciesKey = 'lettuce' | 'radish' | 'tomato' | 'potato';
+// The crops, in the order of the rules' table (core/species.hpp). The first four are the original crops; the rest were added after.
+export const SPECIES_KEYS = [
+  'lettuce', 'radish', 'tomato', 'potato',
+  'lentil', 'quinoa', 'chickpea', 'soybean',
+  'wheat', 'rice', 'maize', 'barley', 'oats',
+  'bean', 'pea', 'peanut', 'sweet_potato', 'sunflower',
+  'carrot', 'beet', 'onion', 'cabbage', 'broccoli', 'pepper', 'cucumber', 'zucchini', 'spinach', 'kale', 'strawberry',
+] as const;
+
+export type SpeciesKey = (typeof SPECIES_KEYS)[number];
+
+// How the pickers sort the crops (the food groups of a colony's diet), in the order they are shown.
+export type GroupKey = 'greens' | 'roots' | 'fruit' | 'grains' | 'legumes';
+
+export interface CropGroup {
+  key: GroupKey;
+  name: string; // what the player sees: "Leafy greens"
+  label: string; // the same, short enough for a tab on a phone: "Greens"
+}
 
 export const Stage = {
   Empty: 0,
@@ -19,7 +37,8 @@ export interface Species {
   id: number;
   key: SpeciesKey;
   name: string;
-  kind: 'leafy' | 'root' | 'tuber' | 'fruiting';
+  kind: 'leafy' | 'root' | 'tuber' | 'fruiting' | 'stalk' | 'legume';
+  group: GroupKey;
   daysToMature: number;
   ppfdOpt: number;
   ppfdMax: number;
@@ -27,6 +46,8 @@ export interface Species {
   flowerStart: number;
   fruitStart: number;
   kcalPerKg: number;
+  /** Grams of protein in a kilo of the produce (the same USDA food entry as kcalPerKg). */
+  proteinPerKg: number;
 }
 
 export interface BedInfo {
@@ -131,6 +152,13 @@ export interface ColonyInfo {
   eatenKcal?: number;
   cropsGrown?: number;
   plantsLost?: number;
+  // the diet: what the farm has grown, as a menu (what the score asks of it is in dietRules())
+  dietShares?: Record<GroupKey, number>; // each food group's share of the energy grown (0 to 1)
+  dietCredits?: Record<GroupKey, number>; // how much of the share asked for it each group makes (0 to 1)
+  groupsMet?: number; // the groups that make all of it
+  plateCredit?: number; // the average of dietCredits: what the balance bonus is scaled by
+  proteinPer1000Kcal?: number; // grams of protein, from the crops that count, per 1,000 kcal of everything grown
+  proteinCredit?: number; // 0 at the floor and 1 at the target (dietRules()): what the protein bonus is scaled by
   score?: number;
   scoreParts?: Record<string, number>;
 }
@@ -156,6 +184,18 @@ export interface DifficultyRules {
   goalDays: number;
   evacuationShare: number;
   scoreMultiplier: number;
+}
+
+// What the colony's score asks of the menu (core/colony.hpp): the bonuses are shares of the food points.
+export interface DietRules {
+  balanceBonus: number; // the share of the food points that a menu with every food group in proportion adds
+  proteinBonus: number; // ... and that enough protein adds
+  proteinFloor: number; // grams of protein per 1,000 kcal grown: below this the protein earns nothing ...
+  proteinTarget: number; // ... and at this it earns in full
+  proteinMinKcalPerKg: number; // only crops at least this rich in energy count towards the protein (not the watery ones)
+  varietyMaxCrops: number; // how many different crops earn the variety points
+  pointsPerCrop: number;
+  groupShare: Record<GroupKey, number>; // the share of the energy grown that each food group is asked for
 }
 
 // One greenhouse or dome. It lives in WebAssembly memory: call delete() when done with it.
@@ -190,7 +230,9 @@ export interface RulesBay {
 export interface FarmRules {
   Bay: new (seed: number) => RulesBay;
   speciesList(): Species[];
+  groupList(): CropGroup[];
   difficultyRules(difficulty: number): DifficultyRules;
   expansionRules(): Record<string, number>;
+  dietRules(): DietRules;
   stageName(stage: number): string;
 }

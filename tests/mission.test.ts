@@ -6,10 +6,11 @@ import { FarmGame } from '../src/game/farmGame.ts';
 import { isBetter, MISSION, missionDone, missionStars } from '../src/game/mission.ts';
 import type { MissionResult } from '../src/game/mission.ts';
 import { slotState } from '../src/game/slotState.ts';
+import { SPECIES_KEYS } from '../src/rules/types.ts';
 import type { SpeciesKey } from '../src/rules/types.ts';
 import { loadTestRules } from './helpers.ts';
 
-const none = { lettuce: 0, radish: 0, tomato: 0, potato: 0 };
+const none = Object.fromEntries(SPECIES_KEYS.map((key) => [key, 0])) as Record<SpeciesKey, number>; // nothing harvested of any crop
 
 // a player who looks every six game hours, does what each button says, and plants what the mission still needs
 function playMission(game: FarmGame, everyHours = 6): void {

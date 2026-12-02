@@ -3,7 +3,7 @@
 // match the desktop game's (mars-farming, godot/scripts/dome.gd).
 
 import { Stage } from '../rules/types.ts';
-import type { BedInfo, FarmRules, PlantInfo, RulesBay, Species, SpeciesKey, Status } from '../rules/types.ts';
+import type { BedInfo, CropGroup, FarmRules, PlantInfo, RulesBay, Species, SpeciesKey, Status } from '../rules/types.ts';
 import { describeSlot, whatNow } from './advisor.ts';
 import type { Advice, AdviceInput } from './advisor.ts';
 import { makeDomeBay, SLOTS_PER_BED } from './dome.ts';
@@ -103,6 +103,7 @@ function visualKey(plant: PlantInfo | null): string {
 
 export class FarmGame {
   readonly species: Species[];
+  readonly groups: CropGroup[]; // how the crop picker sorts the crops, in the order it shows them
   bay: RulesBay; // replaced when a new round starts
   private readonly rules: FarmRules;
   private readonly options: Required<GameOptions>;
@@ -129,6 +130,7 @@ export class FarmGame {
     this.rules = rules;
     this.options = { seed, beds, startCrop, startSlots };
     this.species = rules.speciesList();
+    this.groups = rules.groupList();
     this.bay = this.newBay(seed);
     this.snapshot = this.takeSnapshot();
   }
@@ -431,7 +433,7 @@ export class FarmGame {
     const before = this.bay.status().harvestedBySpecies;
     const taken = this.bay.harvest(this.selected.bed, this.selected.slot);
     if (taken) {
-      const text = `Harvested ${taken.kg.toFixed(2)} kg of ${taken.species}`;
+      const text = `Harvested ${taken.kg.toFixed(2)} kg of ${taken.species.replace('_', ' ')}`;
       const firstForMission = this.phase === 'playing' && MISSION.crops.includes(taken.species) && before[taken.species] === 0;
       const done = cropsHarvested(this.bay.status().harvestedBySpecies);
       this.say(firstForMission ? `${text}: ${done} of ${MISSION.crops.length} mission crops` : text);

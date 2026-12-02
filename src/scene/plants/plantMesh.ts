@@ -1,64 +1,22 @@
-// A port of the desktop game's procedural plants (mars-farming, src/plant_meshes.cpp). One function draws any crop at any point in its
+// A port of the desktop game's procedural plants (mars-farming, src/plant_meshes.cpp; the two farming games share it). One function draws any crop at any point in its
 // life from what the rules already track: progress, stage, health and a per-plant seed. The same inputs always give the same plant,
 // and different seeds give plants that differ a little in leaf angle, size and colour, so a bed does not look stamped. Colours are
 // linear values, as in the desktop game, and go into the vertex colours as they are.
+//
+// This file draws the first four crops (lettuce, radish, tomato, potato), which keep the drawings they always had, and chooses the drawing
+// of the rest: cropRecipes.ts has them, plantParts.ts the parts they share.
 
 import { Stage } from '../../rules/types.ts';
-import type { Species, SpeciesKey } from '../../rules/types.ts';
-import { add, clamp01, lerp, MeshBuilder, mix, scale, smooth, sub, v3 } from './meshBuilder.ts';
+import type { SpeciesKey } from '../../rules/types.ts';
+import { add, clamp01, lerp, MeshBuilder, mix, scale, smooth, v3 } from './meshBuilder.ts';
 import type { Rgb, Vec3 } from './meshBuilder.ts';
+import { RECIPES } from './cropRecipes.ts';
+import { compoundLeaf, flower, GOLDEN, Rng, seedMound, SEED_END, SPROUT_END, sprout, tint } from './plantParts.ts';
+import type { Ctx, Mood, Palette, PlantLook, SpeciesTraits } from './plantParts.ts';
 
-const SEED_END = 0.06; // progress where Seed becomes Sprout (core/plant.hpp, kSeedEnd)
-const SPROUT_END = 0.25; // progress where Sprout becomes Vegetative (core/plant.hpp, kSproutEnd)
-const GOLDEN = 2.39996323; // the golden angle in radians: how leaves spiral around a stem
+export type { PlantLook, SpeciesTraits } from './plantParts.ts';
 
-export interface PlantLook {
-  species: SpeciesKey;
-  progress: number; // 0 (seed) .. 1 (ready)
-  stage: number; // Stage
-  health: number; // 0 (dead) .. 1
-  seed: number;
-  scale?: number;
-}
-
-// What the shapes need to know about a species, from the rules' species list.
-export type SpeciesTraits = Pick<Species, 'kind' | 'fruitStart'>;
-
-// A small deterministic generator (xorshift32) so one seed always draws the same plant.
-class Rng {
-  private s: number;
-
-  constructor(seed: number) {
-    this.s = (Math.imul(seed >>> 0, 2654435761) + 0x9e3779b9) >>> 0;
-    if (this.s === 0) this.s = 1;
-    this.next();
-    this.next();
-  }
-
-  next(): number {
-    let s = this.s;
-    s = (s ^ (s << 13)) >>> 0;
-    s = (s ^ (s >>> 17)) >>> 0;
-    s = (s ^ (s << 5)) >>> 0;
-    this.s = s;
-    return s;
-  }
-
-  f(): number {
-    return (this.next() >>> 8) / 16777216;
-  }
-
-  range(a: number, b: number): number {
-    return a + (b - a) * this.f();
-  }
-}
-
-interface Palette {
-  leafBase: Rgb;
-  leafTip: Rgb;
-  stem: Rgb;
-}
-
+// Leaf base, leaf tip and stem, in the order of the species table (core/species.hpp).
 const PALETTES: Record<SpeciesKey, Palette> = {
   // lettuce: deep green outside, pale heart
   lettuce: { leafBase: [0.15, 0.4, 0.13], leafTip: [0.55, 0.78, 0.3], stem: [0.55, 0.75, 0.35] },
@@ -66,90 +24,50 @@ const PALETTES: Record<SpeciesKey, Palette> = {
   radish: { leafBase: [0.12, 0.36, 0.13], leafTip: [0.38, 0.66, 0.24], stem: [0.62, 0.18, 0.26] },
   tomato: { leafBase: [0.11, 0.34, 0.11], leafTip: [0.33, 0.6, 0.21], stem: [0.3, 0.5, 0.2] },
   potato: { leafBase: [0.13, 0.37, 0.12], leafTip: [0.38, 0.63, 0.21], stem: [0.3, 0.48, 0.2] },
+  // ---- the crops added after the first four ----
+  // lentil: pale, fine foliage
+  lentil: { leafBase: [0.32, 0.52, 0.24], leafTip: [0.62, 0.78, 0.44], stem: [0.5, 0.64, 0.34] },
+  // quinoa: green goosefoot leaves on a reddish stalk
+  quinoa: { leafBase: [0.16, 0.4, 0.17], leafTip: [0.46, 0.66, 0.28], stem: [0.62, 0.3, 0.34] },
+  // chickpea: grey-green
+  chickpea: { leafBase: [0.28, 0.45, 0.3], leafTip: [0.56, 0.7, 0.5], stem: [0.42, 0.55, 0.3] },
+  soybean: { leafBase: [0.13, 0.38, 0.13], leafTip: [0.38, 0.62, 0.24], stem: [0.36, 0.52, 0.22] },
+  // wheat: blue-green blades
+  wheat: { leafBase: [0.2, 0.42, 0.18], leafTip: [0.5, 0.68, 0.28], stem: [0.46, 0.62, 0.26] },
+  // rice: bright green
+  rice: { leafBase: [0.22, 0.48, 0.18], leafTip: [0.58, 0.76, 0.3], stem: [0.5, 0.68, 0.28] },
+  maize: { leafBase: [0.12, 0.38, 0.12], leafTip: [0.38, 0.62, 0.2], stem: [0.42, 0.6, 0.24] },
+  barley: { leafBase: [0.24, 0.46, 0.2], leafTip: [0.56, 0.72, 0.3], stem: [0.5, 0.66, 0.28] },
+  oats: { leafBase: [0.26, 0.46, 0.2], leafTip: [0.58, 0.72, 0.32], stem: [0.52, 0.66, 0.28] },
+  bean: { leafBase: [0.14, 0.4, 0.14], leafTip: [0.4, 0.64, 0.24], stem: [0.34, 0.52, 0.2] },
+  // pea: blue-green
+  pea: { leafBase: [0.22, 0.46, 0.26], leafTip: [0.5, 0.72, 0.4], stem: [0.42, 0.62, 0.3] },
+  peanut: { leafBase: [0.14, 0.38, 0.14], leafTip: [0.4, 0.62, 0.24], stem: [0.45, 0.45, 0.25] },
+  // sweet potato: green leaves, purple stems
+  sweet_potato: { leafBase: [0.16, 0.38, 0.16], leafTip: [0.42, 0.62, 0.26], stem: [0.44, 0.24, 0.42] },
+  sunflower: { leafBase: [0.14, 0.38, 0.12], leafTip: [0.36, 0.58, 0.2], stem: [0.38, 0.52, 0.22] },
+  // carrot: ferny dark green
+  carrot: { leafBase: [0.12, 0.36, 0.12], leafTip: [0.36, 0.62, 0.22], stem: [0.3, 0.5, 0.2] },
+  // beet: green leaves on red stems
+  beet: { leafBase: [0.16, 0.34, 0.12], leafTip: [0.38, 0.56, 0.2], stem: [0.62, 0.1, 0.22] },
+  // onion: blue-green tubes
+  onion: { leafBase: [0.2, 0.46, 0.26], leafTip: [0.42, 0.64, 0.32], stem: [0.62, 0.76, 0.46] },
+  // cabbage: blue-green
+  cabbage: { leafBase: [0.26, 0.46, 0.3], leafTip: [0.52, 0.72, 0.46], stem: [0.6, 0.76, 0.5] },
+  broccoli: { leafBase: [0.16, 0.4, 0.28], leafTip: [0.4, 0.62, 0.44], stem: [0.5, 0.68, 0.4] },
+  // pepper: glossy dark green
+  pepper: { leafBase: [0.1, 0.34, 0.12], leafTip: [0.3, 0.58, 0.2], stem: [0.28, 0.46, 0.18] },
+  cucumber: { leafBase: [0.14, 0.38, 0.12], leafTip: [0.36, 0.6, 0.2], stem: [0.34, 0.52, 0.2] },
+  // zucchini: silvery green
+  zucchini: { leafBase: [0.16, 0.38, 0.16], leafTip: [0.5, 0.66, 0.34], stem: [0.36, 0.54, 0.24] },
+  // spinach: dark green
+  spinach: { leafBase: [0.1, 0.32, 0.14], leafTip: [0.28, 0.55, 0.22], stem: [0.56, 0.72, 0.4] },
+  // kale: blue-green
+  kale: { leafBase: [0.12, 0.3, 0.24], leafTip: [0.32, 0.52, 0.38], stem: [0.46, 0.52, 0.46] },
+  strawberry: { leafBase: [0.16, 0.4, 0.14], leafTip: [0.4, 0.62, 0.25], stem: [0.42, 0.56, 0.24] },
 };
 
-interface Mood {
-  sick: number; // 0 healthy .. 1 failing
-  senescence: number; // 0 .. 1, foliage yellowing with age
-  dead: boolean;
-  droop: number; // extra droop added to every leaf
-  size: number; // overall size multiplier (a dead plant has collapsed)
-}
-
-function tint(c: Rgb, m: Mood): Rgb {
-  if (m.dead) return mix(c, [0.3, 0.22, 0.12], 0.92);
-  const sickly = mix(c, [0.66, 0.6, 0.18], m.sick * 0.85);
-  return mix(sickly, [0.74, 0.64, 0.22], m.senescence);
-}
-
-interface Ctx {
-  mb: MeshBuilder;
-  look: Required<PlantLook>;
-  pal: Palette;
-  m: Mood;
-  rng: Rng;
-}
-
-// ---- parts -----------------------------------------------------------------------------------
-
-function compoundLeaf(ctx: Ctx, node: Vec3, yaw: number, petiole: number, leaflet: number, m: Mood, shade: number): void {
-  const { mb, pal } = ctx;
-  const dir = v3(Math.cos(yaw), 0, Math.sin(yaw));
-  const droop = 0.5 + m.droop;
-  const tip = add(add(node, scale(dir, petiole)), v3(0, petiole * (0.28 - droop * 0.22), 0));
-  const stem = tint(pal.stem, m);
-  const c0 = tint(mix(pal.leafBase, pal.leafTip, shade * 0.4), m);
-  const c1 = tint(mix(pal.leafBase, pal.leafTip, 0.45 + shade * 0.45), m);
-  mb.rod(node, tip, 0.0015, 0.0009, 5, stem, stem);
-  mb.leaf(tip, yaw, 0.3 - droop * 0.35, leaflet, leaflet * 0.55, droop * 0.8, 0.3, c0, c1, 4);
-  for (let k = 0; k < 2; k++) {
-    const along = 0.42 + 0.34 * k;
-    const at = add(node, scale(sub(tip, node), along));
-    const len = leaflet * (0.88 - 0.28 * k);
-    for (let side = -1; side <= 1; side += 2) {
-      mb.leaf(at, yaw + side * 1.15, 0.28 - droop * 0.35, len, len * 0.52, droop * 0.8, 0.3, c0, c1, 4);
-    }
-  }
-}
-
-function flower(ctx: Ctx, at: Vec3, radius: number, petal: Rgb, heart: Rgb): void {
-  const { mb, rng } = ctx;
-  const tilt = rng.range(0.1, 0.5);
-  const spin = rng.range(0, 6.28);
-  for (let i = 0; i < 5; i++) {
-    const a = spin + (6.28318 * i) / 5;
-    mb.leaf(at, a, tilt, radius, radius * 0.75, 0.2, 0, petal, mix(petal, [1, 1, 1], 0.3), 2);
-  }
-  mb.ellipsoid(add(at, v3(0, 0.001, 0)), v3(radius * 0.22, radius * 0.2, radius * 0.22), 6, 4, heart, heart);
-}
-
-// Two seed leaves on a short stem: every crop starts like this.
-function sprout(ctx: Ctx): void {
-  const { mb, look, pal, m, rng } = ctx;
-  const k = smooth(SEED_END, SPROUT_END, look.progress);
-  const h = (0.008 + 0.028 * k) * look.scale * m.size;
-  const stem = tint([0.62, 0.78, 0.45], m);
-  mb.rod(v3(0, -0.002, 0), v3(0, h, 0), 0.0012, 0.0008, 5, stem, stem);
-  const len = (0.012 + 0.012 * k) * look.scale * m.size;
-  const yaw = rng.range(0, 6.28);
-  for (let i = 0; i < 2; i++) {
-    mb.leaf(v3(0, h, 0), yaw + 3.14159 * i, 0.35 - m.droop * 0.3, len, len * 0.62, 0.4 + m.droop, 0.2,
-      tint(pal.leafBase, m), tint(mix(pal.leafBase, pal.leafTip, 0.6), m), 3);
-  }
-}
-
-function seedMound(ctx: Ctx): void {
-  const { mb, look, m } = ctx;
-  const top = tint([0.43, 0.33, 0.2], m);
-  const bottom = tint([0.3, 0.22, 0.13], m);
-  mb.ellipsoid(v3(0, 0.0012, 0), v3(0.007 * look.scale, 0.0045 * look.scale, 0.007 * look.scale), 8, 4, top, bottom);
-  if (look.progress > 0.03 && !m.dead) {
-    const pale: Rgb = [0.75, 0.86, 0.55];
-    mb.rod(v3(0, 0, 0), v3(0, 0.006, 0), 0.0008, 0.0005, 4, pale, pale); // a first shoot
-  }
-}
-
-// ---- crops -----------------------------------------------------------------------------------
+// ---- the first four crops --------------------------------------------------------------------
 
 function lettuce(ctx: Ctx): void {
   const { mb, look, pal, m, rng } = ctx;
@@ -287,9 +205,15 @@ export function buildPlant(mb: MeshBuilder, look: PlantLook, traits: SpeciesTrai
     sprout(ctx);
     return;
   }
+  // The first four crops keep the drawings they always had; every crop after them has a drawing of its own.
+  const recipe = RECIPES[look.species];
+  if (recipe) {
+    recipe(ctx, traits);
+    return;
+  }
   switch (traits.kind) {
     case 'leafy': lettuce(ctx); break;
     case 'root': radish(ctx); break;
-    default: bush(ctx, traits); break; // tuber and fruiting
+    default: bush(ctx, traits); break; // tuber and fruiting; a crop added to the table without a drawing of its own is drawn as a bush
   }
 }

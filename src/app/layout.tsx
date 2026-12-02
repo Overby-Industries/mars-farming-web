@@ -6,7 +6,7 @@ import './globals.css';
 // GamePix wants one name for the game everywhere, and no demos: its build is simply "Mars Farming".
 export const metadata: Metadata = {
   title: GAMEPIX ? 'Mars Farming' : 'Mars Farming Lite: grow food in a dome on Mars',
-  description: 'Feed the first crew on Mars: sow, water and harvest lettuce, radish, tomato and potato in a glass dome greenhouse.',
+  description: 'Feed the first crew on Mars: sow, water and harvest 29 crops, from lettuce and potatoes to wheat, lentils and soybeans, in a glass dome greenhouse.',
 };
 
 export const viewport: Viewport = {
